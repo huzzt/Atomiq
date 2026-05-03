@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atomiq Analytics — AI Agent on Solana</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #06040f;
+    --bg2: #0d0820;
+    --purple-deep: #1a0f3c;
+    --purple: #5b21b6;
+    --purple-mid: #7c3aed;
+    --purple-glow: #a855f7;
+    --accent: #9333ea;
+    --sol-green: #14f195;
+    --sol-teal: #00d9a0;
+    --sol-blue: #9945ff;
+    --white: #ffffff;
+    --white-dim: rgba(255,255,255,0.65);
+    --white-faint: rgba(255,255,255,0.1);
+    --card-bg: rgba(255,255,255,0.04);
+    --card-border: rgba(148,51,234,0.25);
+    --radius: 16px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--white);
+    overflow-x: hidden;
+    cursor: none;
+  }
+
+  /* === CUSTOM CURSOR === */
+  #cursor {
+    position: fixed; width: 12px; height: 12px;
+    background: var(--sol-green); border-radius: 50%;
+    pointer-events: none; z-index: 9999;
+    transform: translate(-50%,-50%);
+    transition: transform 0.1s ease;
+    mix-blend-mode: screen;
+  }
+  #cursor-ring {
+    position: fixed; width: 36px; height: 36px;
+    border: 1px solid rgba(148,51,234,0.6); border-radius: 50%;
+    pointer-events: none; z-index: 9998;
+    transform: translate(-50%,-50%);
+    transition: all 0.25s ease;
+  }
+
+  /* === CANVAS BG === */
+  #sol-canvas {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0; pointer-events: none;
+  }
+
+  /* === NOISE OVERLAY === */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 1; opacity: 0.5;
+  }
+
+  /* === WRAPPER === */
+  .page { position: relative; z-index: 2; }
+
+  /* === NAV === */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 60px;
+    background: rgba(6,4,15,0.7);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(148,51,234,0.12);
+    transition: padding 0.3s ease;
+  }
+
+  .nav-logo {
+    display: flex; align-items: center; gap: 12px;
+    text-decoration: none;
+  }
+
+  .logo-icon {
+    width: 38px; height: 38px;
+    position: relative;
+  }
+
+  .logo-icon svg { width: 100%; height: 100%; }
+
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 1.3rem;
+    letter-spacing: -0.02em;
+    color: var(--white);
+  }
+
+  .nav-links {
+    display: flex; align-items: center; gap: 40px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    font-size: 0.88rem; font-weight: 400;
+    color: var(--white-dim);
+    text-decoration: none; letter-spacing: 0.03em;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--white); }
+
+  .nav-cta {
+    background: linear-gradient(135deg, var(--purple-mid), var(--accent));
+    color: var(--white) !important;
+    padding: 10px 24px; border-radius: 100px;
+    font-weight: 500 !important;
+    transition: opacity 0.2s, transform 0.2s !important;
+  }
+
+  .nav-cta:hover { opacity: 0.85; transform: translateY(-1px); }
+
+  /* === HERO === */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 120px 40px 80px;
+    position: relative;
+  }
+
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(20,241,149,0.08);
+    border: 1px solid rgba(20,241,149,0.25);
+    border-radius: 100px; padding: 6px 18px;
+    font-size: 0.78rem; font-weight: 500; letter-spacing: 0.06em;
+    color: var(--sol-green); text-transform: uppercase;
+    margin-bottom: 32px;
+    animation: fadeUp 0.8s ease both;
+  }
+
+  .badge-dot {
+    width: 6px; height: 6px; background: var(--sol-green);
+    border-radius: 50%;
+    animation: pulse-dot 1.5s ease infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.7); }
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(3rem, 7vw, 6.5rem);
+    font-weight: 800; line-height: 1.0;
+    letter-spacing: -0.04em;
+    animation: fadeUp 0.9s ease 0.1s both;
+  }
+
+  .hero h1 .line2 { color: var(--purple-glow); }
+
+  .hero-sub {
+    max-width: 580px;
+    font-size: 1.1rem; line-height: 1.7;
+    color: var(--white-dim); font-weight: 300;
+    margin: 24px auto 0;
+    animation: fadeUp 0.9s ease 0.2s both;
+  }
+
+  .hero-actions {
+    display: flex; align-items: center; gap: 16px;
+    margin-top: 44px;
+    animation: fadeUp 0.9s ease 0.3s both;
+  }
+
+  .btn-primary {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: linear-gradient(135deg, var(--purple-mid) 0%, var(--accent) 100%);
+    color: var(--white); padding: 16px 36px;
+    border-radius: 100px; font-size: 0.95rem; font-weight: 500;
+    text-decoration: none; border: none; cursor: none;
+    box-shadow: 0 0 40px rgba(124,58,237,0.4);
+    transition: transform 0.2s, box-shadow 0.2s;
+    position: relative; overflow: hidden;
+  }
+
+  .btn-primary::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+    opacity: 0; transition: opacity 0.2s;
+  }
+
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 60px rgba(124,58,237,0.6); }
+  .btn-primary:hover::before { opacity: 1; }
+
+  .btn-secondary {
+    display: inline-flex; align-items: center; gap: 8px;
+    color: var(--white-dim); font-size: 0.95rem; font-weight: 400;
+    text-decoration: none; cursor: none;
+    padding: 16px 20px;
+    transition: color 0.2s;
+  }
+
+  .btn-secondary:hover { color: var(--white); }
+
+  .hero-stats {
+    display: flex; align-items: center; gap: 48px;
+    margin-top: 72px;
+    animation: fadeUp 0.9s ease 0.4s both;
+    padding-top: 48px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .stat { text-align: center; }
+
+  .stat-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 2rem; font-weight: 800;
+    background: linear-gradient(135deg, var(--white), var(--purple-glow));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .stat-label {
+    font-size: 0.78rem; color: var(--white-dim);
+    letter-spacing: 0.04em; margin-top: 4px;
+  }
+
+  .stat-div { width: 1px; height: 40px; background: rgba(255,255,255,0.08); }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* === SOLANA TICKER === */
+  .sol-ticker {
+    overflow: hidden; white-space: nowrap;
+    border-top: 1px solid rgba(148,51,234,0.15);
+    border-bottom: 1px solid rgba(148,51,234,0.15);
+    padding: 14px 0;
+    background: rgba(255,255,255,0.02);
+    position: relative; z-index: 2;
+  }
+
+  .ticker-inner {
+    display: inline-flex; gap: 60px;
+    animation: ticker 28s linear infinite;
+  }
+
+  .ticker-item {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 0.8rem; font-weight: 500;
+    color: var(--white-dim); letter-spacing: 0.05em;
+  }
+
+  .ticker-item .sol-logo { color: var(--sol-green); font-weight: 700; }
+  .ticker-item .up { color: var(--sol-green); }
+  .ticker-item .down { color: #f87171; }
+
+  @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+  /* === SECTIONS COMMON === */
+  section { position: relative; z-index: 2; }
+
+  .section-tag {
+    display: inline-block; font-size: 0.72rem;
+    font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--sol-green); margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 4vw, 3.2rem);
+    font-weight: 800; line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+
+  .section-sub {
+    color: var(--white-dim); font-size: 1rem;
+    line-height: 1.7; font-weight: 300;
+    max-width: 540px; margin-top: 16px;
+  }
+
+  /* === FEATURES === */
+  .features {
+    padding: 120px 60px;
+    max-width: 1280px; margin: 0 auto;
+  }
+
+  .features-header { margin-bottom: 72px; }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 24px;
+  }
+
+  .feat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 40px 36px;
+    position: relative; overflow: hidden;
+    transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    cursor: none;
+  }
+
+  .feat-card::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at 50% 0%, rgba(124,58,237,0.12), transparent 70%);
+    opacity: 0; transition: opacity 0.3s;
+  }
+
+  .feat-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(148,51,234,0.5);
+    box-shadow: 0 24px 60px rgba(124,58,237,0.15);
+  }
+
+  .feat-card:hover::before { opacity: 1; }
+
+  .feat-card.big {
+    grid-column: span 2;
+    background: linear-gradient(135deg, rgba(91,33,182,0.2), rgba(148,51,234,0.08));
+    border-color: rgba(148,51,234,0.4);
+  }
+
+  .feat-icon {
+    width: 52px; height: 52px;
+    background: rgba(148,51,234,0.15);
+    border: 1px solid rgba(148,51,234,0.3);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; margin-bottom: 24px;
+  }
+
+  .feat-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.2rem; font-weight: 700;
+    letter-spacing: -0.02em; margin-bottom: 12px;
+  }
+
+  .feat-desc {
+    font-size: 0.9rem; line-height: 1.7;
+    color: var(--white-dim); font-weight: 300;
+  }
+
+  .feat-glow {
+    position: absolute; bottom: -40px; right: -40px;
+    width: 160px; height: 160px;
+    background: radial-gradient(circle, rgba(20,241,149,0.12), transparent 70%);
+    border-radius: 50%;
+  }
+
+  /* === SOLANA SECTION === */
+  .solana-section {
+    padding: 80px 60px 120px;
+    max-width: 1280px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 80px; align-items: center;
+  }
+
+  .sol-visual {
+    position: relative; height: 480px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  #sol-mini-canvas {
+    width: 100%; height: 100%;
+    border-radius: 24px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(148,51,234,0.2);
+  }
+
+  .sol-badge-float {
+    position: absolute;
+    background: rgba(6,4,15,0.9);
+    border: 1px solid rgba(20,241,149,0.3);
+    border-radius: 12px; padding: 14px 20px;
+    backdrop-filter: blur(12px);
+  }
+
+  .sol-badge-float.tl { top: 20px; left: 20px; }
+  .sol-badge-float.br { bottom: 20px; right: 20px; }
+
+  .sbf-label { font-size: 0.7rem; color: var(--white-dim); letter-spacing: 0.05em; margin-bottom: 4px; }
+  .sbf-val {
+    font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700;
+    color: var(--sol-green);
+  }
+  .sbf-val.purple { color: var(--purple-glow); }
+
+  .sol-pills {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    margin-top: 32px;
+  }
+
+  .sol-pill {
+    background: rgba(20,241,149,0.08);
+    border: 1px solid rgba(20,241,149,0.2);
+    color: var(--sol-green);
+    border-radius: 100px; padding: 6px 16px;
+    font-size: 0.8rem; font-weight: 500;
+  }
+
+  /* === HOW IT WORKS === */
+  .how {
+    padding: 120px 60px;
+    background: linear-gradient(180deg, transparent, rgba(91,33,182,0.06) 50%, transparent);
+  }
+
+  .how-inner {
+    max-width: 1280px; margin: 0 auto;
+  }
+
+  .how-header { text-align: center; margin-bottom: 80px; }
+  .how-header .section-sub { margin: 16px auto 0; }
+
+  .steps {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 0; position: relative;
+  }
+
+  .steps::before {
+    content: '';
+    position: absolute; top: 36px; left: 12.5%; right: 12.5%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(148,51,234,0.4) 20%, rgba(20,241,149,0.4) 80%, transparent);
+  }
+
+  .step {
+    text-align: center; padding: 0 24px;
+    position: relative;
+  }
+
+  .step-num {
+    width: 72px; height: 72px;
+    background: linear-gradient(135deg, var(--purple-deep), rgba(148,51,234,0.3));
+    border: 1px solid rgba(148,51,234,0.4);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 800;
+    margin: 0 auto 24px;
+    position: relative; z-index: 1;
+    transition: box-shadow 0.3s;
+  }
+
+  .step:hover .step-num {
+    box-shadow: 0 0 30px rgba(148,51,234,0.5);
+  }
+
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem; font-weight: 700;
+    margin-bottom: 10px; letter-spacing: -0.01em;
+  }
+
+  .step-desc { font-size: 0.85rem; color: var(--white-dim); line-height: 1.6; }
+
+  /* === TERMINAL === */
+  .terminal-section {
+    padding: 80px 60px 120px;
+    max-width: 1280px; margin: 0 auto;
+  }
+
+  .terminal-header { text-align: center; margin-bottom: 56px; }
+
+  .terminal {
+    background: #0a0613;
+    border: 1px solid rgba(148,51,234,0.3);
+    border-radius: 16px; overflow: hidden;
+    box-shadow: 0 40px 100px rgba(0,0,0,0.6), 0 0 60px rgba(148,51,234,0.1);
+    max-width: 800px; margin: 0 auto;
+  }
+
+  .terminal-bar {
+    background: rgba(255,255,255,0.04);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding: 14px 20px;
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .t-dot { width: 12px; height: 12px; border-radius: 50%; }
+  .t-dot.r { background: #ff5f57; }
+  .t-dot.y { background: #febc2e; }
+  .t-dot.g { background: #28c840; }
+
+  .t-title {
+    flex: 1; text-align: center;
+    font-size: 0.75rem; color: var(--white-dim);
+    letter-spacing: 0.04em;
+  }
+
+  .terminal-body { padding: 28px 32px; font-family: 'Courier New', monospace; font-size: 0.88rem; line-height: 1.8; }
+
+  .t-line { display: flex; gap: 12px; }
+  .t-prompt { color: var(--sol-green); user-select: none; }
+  .t-cmd { color: #e2e8f0; }
+  .t-comment { color: rgba(255,255,255,0.3); font-style: italic; }
+  .t-output { color: var(--purple-glow); padding-left: 24px; }
+  .t-output.green { color: var(--sol-green); }
+  .t-output.white { color: rgba(255,255,255,0.8); }
+  .t-blank { height: 8px; }
+
+  .cursor-blink {
+    display: inline-block; width: 8px; height: 14px;
+    background: var(--sol-green); margin-left: 2px;
+    animation: blink 1s step-end infinite;
+    vertical-align: middle;
+  }
+
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+  /* === PRICING === */
+  .pricing {
+    padding: 120px 60px;
+    max-width: 1280px; margin: 0 auto;
+  }
+
+  .pricing-header { text-align: center; margin-bottom: 72px; }
+
+  .plans {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 24px; align-items: start;
+  }
+
+  .plan {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 40px 36px;
+    position: relative; overflow: hidden;
+    transition: transform 0.3s, border-color 0.3s;
+    cursor: none;
+  }
+
+  .plan:hover { transform: translateY(-4px); }
+
+  .plan.popular {
+    border-color: rgba(148,51,234,0.7);
+    background: linear-gradient(160deg, rgba(91,33,182,0.25), rgba(148,51,234,0.1));
+    transform: scale(1.04);
+  }
+
+  .plan.popular:hover { transform: scale(1.04) translateY(-4px); }
+
+  .popular-tag {
+    position: absolute; top: 20px; right: 20px;
+    background: linear-gradient(135deg, var(--purple-mid), var(--accent));
+    color: white; font-size: 0.7rem; font-weight: 600;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    padding: 4px 12px; border-radius: 100px;
+  }
+
+  .plan-name {
+    font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700;
+    letter-spacing: 0.02em; margin-bottom: 8px;
+    color: var(--white-dim);
+  }
+
+  .plan-price {
+    font-family: 'Syne', sans-serif; font-size: 3rem; font-weight: 800;
+    line-height: 1; letter-spacing: -0.04em;
+    margin-bottom: 4px;
+  }
+
+  .plan-price span { font-size: 1rem; font-weight: 400; color: var(--white-dim); }
+
+  .plan-sol { font-size: 0.8rem; color: var(--sol-green); margin-bottom: 24px; }
+
+  .plan-divider { height: 1px; background: rgba(255,255,255,0.07); margin: 24px 0; }
+
+  .plan-features { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+
+  .plan-features li {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 0.88rem; color: var(--white-dim);
+  }
+
+  .plan-features li .check {
+    color: var(--sol-green); font-weight: 700; flex-shrink: 0;
+  }
+
+  .plan-btn {
+    display: block; text-align: center;
+    margin-top: 36px; padding: 14px;
+    border-radius: 100px; font-size: 0.9rem; font-weight: 500;
+    text-decoration: none; cursor: none;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .plan-btn.outline {
+    border: 1px solid rgba(148,51,234,0.4);
+    color: var(--white);
+  }
+
+  .plan-btn.solid {
+    background: linear-gradient(135deg, var(--purple-mid), var(--accent));
+    color: var(--white);
+    box-shadow: 0 0 30px rgba(124,58,237,0.3);
+  }
+
+  .plan-btn:hover { transform: translateY(-2px); }
+  .plan-btn.solid:hover { box-shadow: 0 0 50px rgba(124,58,237,0.5); }
+
+  /* === CTA === */
+  .cta-section {
+    padding: 80px 60px 120px;
+    text-align: center;
+    max-width: 800px; margin: 0 auto;
+  }
+
+  .cta-glow {
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%,-50%);
+    width: 600px; height: 300px;
+    background: radial-gradient(ellipse, rgba(124,58,237,0.2), transparent 70%);
+    pointer-events: none;
+  }
+
+  .cta-section h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.5rem, 5vw, 4rem);
+    font-weight: 800; line-height: 1.05; letter-spacing: -0.04em;
+    margin-bottom: 20px;
+  }
+
+  .cta-section p { color: var(--white-dim); font-size: 1rem; line-height: 1.7; margin-bottom: 44px; }
+
+  /* === FOOTER === */
+  footer {
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding: 48px 60px;
+    max-width: 1280px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .footer-left { display: flex; align-items: center; gap: 12px; }
+
+  .footer-copy { font-size: 0.82rem; color: rgba(255,255,255,0.3); }
+
+  .footer-links { display: flex; gap: 32px; }
+
+  .footer-links a {
+    font-size: 0.82rem; color: rgba(255,255,255,0.35);
+    text-decoration: none; transition: color 0.2s;
+  }
+
+  .footer-links a:hover { color: var(--white-dim); }
+
+  /* === SCROLL ANIMATIONS === */
+  .reveal {
+    opacity: 0; transform: translateY(32px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+
+  .reveal-delay-1 { transition-delay: 0.1s; }
+  .reveal-delay-2 { transition-delay: 0.2s; }
+  .reveal-delay-3 { transition-delay: 0.3s; }
+  .reveal-delay-4 { transition-delay: 0.4s; }
+
+  /* === SCROLLBAR === */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: rgba(148,51,234,0.4); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- Custom Cursor -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- Full-page Solana Canvas -->
+<canvas id="sol-canvas"></canvas>
+
+<div class="page">
+
+<!-- NAV -->
+<nav id="navbar">
+  <a href="#" class="nav-logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Atomiq-style A mark -->
+        <path d="M8 38L20 10H28L40 38H32L30 32H18L16 38H8Z" fill="white" opacity="0.15"/>
+        <path d="M10 36L22 8H26L38 36H31L22 12L13 36H10Z" fill="white"/>
+        <!-- small wave underneath like in logo -->
+        <path d="M14 40 Q17 36 20 40 Q23 44 26 40 Q29 36 32 40" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <span class="logo-text">Atomiq</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#solana">Solana</a></li>
+    <li><a href="#how">How It Works</a></li>
+    <li><a href="#pricing">Pricing</a></li>
+    <li><a href="#" class="nav-cta">Launch App →</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="home">
+  <div class="hero-badge">
+    <span class="badge-dot"></span>
+    Live on Solana Mainnet
+  </div>
+  <h1>
+    AI Analytics<br>
+    <span class="line2">Agent</span>
+  </h1>
+  <p class="hero-sub">
+    Atomiq is your on-chain intelligence layer — real-time analytics, predictive signals, 
+    and AI-driven insights for every move on Solana.
+  </p>
+  <div class="hero-actions">
+    <a href="#" class="btn-primary">
+      Start Analyzing
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+    </a>
+    <a href="#how" class="btn-secondary">
+      See how it works
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10,8 16,12 10,16"/></svg>
+    </a>
+  </div>
+  <div class="hero-stats">
+    <div class="stat">
+      <div class="stat-val" id="c1">$4.2B+</div>
+      <div class="stat-label">Volume Analyzed</div>
+    </div>
+    <div class="stat-div"></div>
+    <div class="stat">
+      <div class="stat-val">98.7%</div>
+      <div class="stat-label">Signal Accuracy</div>
+    </div>
+    <div class="stat-div"></div>
+    <div class="stat">
+      <div class="stat-val">&lt;50ms</div>
+      <div class="stat-label">Latency</div>
+    </div>
+    <div class="stat-div"></div>
+    <div class="stat">
+      <div class="stat-val">12K+</div>
+      <div class="stat-label">Active Traders</div>
+    </div>
+  </div>
+</section>
+
+<!-- TICKER -->
+<div class="sol-ticker">
+  <div class="ticker-inner" id="ticker">
+    <span class="ticker-item"><span class="sol-logo">◎</span> SOL <span class="up">↑ +4.23%</span></span>
+    <span class="ticker-item">JTO <span class="up">↑ +2.1%</span></span>
+    <span class="ticker-item">RAY <span class="down">↓ -0.8%</span></span>
+    <span class="ticker-item">BONK <span class="up">↑ +12.4%</span></span>
+    <span class="ticker-item">WEN <span class="up">↑ +5.7%</span></span>
+    <span class="ticker-item">PYTH <span class="down">↓ -1.2%</span></span>
+    <span class="ticker-item">ORCA <span class="up">↑ +3.5%</span></span>
+    <span class="ticker-item">MNGO <span class="down">↓ -2.1%</span></span>
+    <span class="ticker-item"><span class="sol-logo">◎</span> SOL <span class="up">↑ +4.23%</span></span>
+    <span class="ticker-item">JTO <span class="up">↑ +2.1%</span></span>
+    <span class="ticker-item">RAY <span class="down">↓ -0.8%</span></span>
+    <span class="ticker-item">BONK <span class="up">↑ +12.4%</span></span>
+    <span class="ticker-item">WEN <span class="up">↑ +5.7%</span></span>
+    <span class="ticker-item">PYTH <span class="down">↓ -1.2%</span></span>
+    <span class="ticker-item">ORCA <span class="up">↑ +3.5%</span></span>
+    <span class="ticker-item">MNGO <span class="down">↓ -2.1%</span></span>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="features-header reveal">
+    <span class="section-tag">Core Capabilities</span>
+    <h2 class="section-title">Intelligence built<br>for Solana speed</h2>
+    <p class="section-sub">Every analytical tool you need, unified in one AI agent that thinks at blockchain speed.</p>
+  </div>
+
+  <div class="features-grid">
+    <div class="feat-card big reveal">
+      <div class="feat-icon">🧠</div>
+      <div class="feat-title">AI-Powered Market Intelligence</div>
+      <p class="feat-desc">Our agent continuously monitors thousands of Solana wallets, DEX pools, and on-chain signals — surfacing patterns invisible to the naked eye. From whale accumulation to liquidity shifts, nothing escapes Atomiq.</p>
+      <div class="feat-glow"></div>
+    </div>
+
+    <div class="feat-card reveal reveal-delay-1">
+      <div class="feat-icon">⚡</div>
+      <div class="feat-title">Real-Time Alerts</div>
+      <p class="feat-desc">Sub-50ms notifications for critical on-chain events. Be first, always.</p>
+    </div>
+
+    <div class="feat-card reveal reveal-delay-1">
+      <div class="feat-icon">📊</div>
+      <div class="feat-title">Predictive Signals</div>
+      <p class="feat-desc">ML models trained on 3 years of Solana data generate buy/sell signals with 98.7% backtested accuracy.</p>
+    </div>
+
+    <div class="feat-card reveal reveal-delay-2">
+      <div class="feat-icon">🐳</div>
+      <div class="feat-title">Whale Tracker</div>
+      <p class="feat-desc">Follow smart money in real time. Know what the top 1,000 wallets are doing before it hits Twitter.</p>
+    </div>
+
+    <div class="feat-card reveal reveal-delay-2">
+      <div class="feat-icon">🔗</div>
+      <div class="feat-title">Cross-Protocol Analytics</div>
+      <p class="feat-desc">Unified view across Raydium, Orca, Jupiter, Meteora and every major Solana protocol.</p>
+    </div>
+
+    <div class="feat-card reveal reveal-delay-3">
+      <div class="feat-icon">🤖</div>
+      <div class="feat-title">Natural Language Queries</div>
+      <p class="feat-desc">Ask Atomiq anything in plain English. Get precise, sourced, on-chain answers instantly.</p>
+    </div>
+  </div>
+</section>
+
+<!-- SOLANA SECTION -->
+<section id="solana" style="position:relative;z-index:2;">
+  <div class="solana-section">
+    <div class="sol-visual reveal">
+      <canvas id="sol-mini-canvas"></canvas>
+      <div class="sol-badge-float tl">
+        <div class="sbf-label">Solana TPS</div>
+        <div class="sbf-val" id="tps-counter">65,382</div>
+      </div>
+      <div class="sol-badge-float br">
+        <div class="sbf-label">Block Time</div>
+        <div class="sbf-val purple">400ms</div>
+      </div>
+    </div>
+    <div class="reveal reveal-delay-2">
+      <span class="section-tag">Built on Solana</span>
+      <h2 class="section-title">The only chain<br>fast enough<br>for real analytics</h2>
+      <p class="section-sub">Solana processes 65,000+ transactions per second at $0.00025 average fee. Atomiq is engineered to exploit every millisecond of this advantage — giving you on-chain intelligence at the speed of markets.</p>
+      <div class="sol-pills">
+        <span class="sol-pill">◎ Solana Mainnet</span>
+        <span class="sol-pill">400ms Block Time</span>
+        <span class="sol-pill">65K+ TPS</span>
+        <span class="sol-pill">$0.00025 Avg Fee</span>
+        <span class="sol-pill">Zero Knowledge Ready</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="how-inner">
+    <div class="how-header reveal">
+      <span class="section-tag">How It Works</span>
+      <h2 class="section-title">From chain to insight<br>in four steps</h2>
+      <p class="section-sub">Atomiq's agent pipeline ingests, processes, models, and delivers intelligence continuously — fully autonomous.</p>
+    </div>
+    <div class="steps">
+      <div class="step reveal">
+        <div class="step-num">01</div>
+        <div class="step-title">Connect Wallet</div>
+        <p class="step-desc">Link your Solana wallet via Phantom, Backpack, or Solflare. Zero custody, full privacy.</p>
+      </div>
+      <div class="step reveal reveal-delay-1">
+        <div class="step-num">02</div>
+        <div class="step-title">Set Your Scope</div>
+        <p class="step-desc">Choose tokens, wallets, or protocols to monitor. The agent tailors intelligence to your strategy.</p>
+      </div>
+      <div class="step reveal reveal-delay-2">
+        <div class="step-num">03</div>
+        <div class="step-title">AI Processes</div>
+        <p class="step-desc">Atomiq's models analyze patterns across millions of data points in real time — 24/7.</p>
+      </div>
+      <div class="step reveal reveal-delay-3">
+        <div class="step-num">04</div>
+        <div class="step-title">Act on Signals</div>
+        <p class="step-desc">Receive high-conviction alerts via dashboard, Telegram, or API. Trade with confidence.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TERMINAL -->
+<section class="terminal-section" id="demo">
+  <div class="terminal-header reveal">
+    <span class="section-tag">Live Agent Demo</span>
+    <h2 class="section-title">Talk to Atomiq</h2>
+  </div>
+  <div class="terminal reveal reveal-delay-1">
+    <div class="terminal-bar">
+      <div class="t-dot r"></div>
+      <div class="t-dot y"></div>
+      <div class="t-dot g"></div>
+      <div class="t-title">atomiq-agent — ai terminal</div>
+    </div>
+    <div class="terminal-body">
+      <div class="t-line"><span class="t-prompt">atomiq $</span><span class="t-cmd">analyze wallet 9xT...k3mP <span class="t-comment">// whale watch</span></span></div>
+      <div class="t-blank"></div>
+      <div class="t-line"><span class="t-output">→ Scanning 147,293 transactions across 24 protocols...</span></div>
+      <div class="t-line"><span class="t-output green">✓ Wallet classified: ALPHA_TRADER (99th percentile)</span></div>
+      <div class="t-line"><span class="t-output white">  ↳ Net profit last 30d: +$2.84M</span></div>
+      <div class="t-line"><span class="t-output white">  ↳ Avg hold time: 4.2 hours</span></div>
+      <div class="t-line"><span class="t-output white">  ↳ Favorite protocol: Jupiter V6 (64% of swaps)</span></div>
+      <div class="t-blank"></div>
+      <div class="t-line"><span class="t-prompt">atomiq $</span><span class="t-cmd">signal SOL <span class="t-comment">// generate signal</span></span></div>
+      <div class="t-blank"></div>
+      <div class="t-line"><span class="t-output green">✓ BULLISH — Confidence: 91.4%</span></div>
+      <div class="t-line"><span class="t-output white">  ↳ Reason: 3 whale wallets accumulated $12M SOL in 6h</span></div>
+      <div class="t-line"><span class="t-output white">  ↳ Funding rate: neutral (no over-leverage)</span></div>
+      <div class="t-line"><span class="t-output white">  ↳ Target range: $198–$215 (72h window)</span></div>
+      <div class="t-blank"></div>
+      <div class="t-line"><span class="t-prompt">atomiq $</span><span class="t-cmd"><span class="cursor-blink"></span></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing" id="pricing">
+  <div class="pricing-header reveal">
+    <span class="section-tag">Pricing</span>
+    <h2 class="section-title">Pay in SOL, earn in alpha</h2>
+    <p class="section-sub" style="margin:16px auto 0">All plans billed monthly. Pay with SOL or USDC on Solana.</p>
+  </div>
+  <div class="plans">
+    <div class="plan reveal">
+      <div class="plan-name">Explorer</div>
+      <div class="plan-price">Free<span></span></div>
+      <div class="plan-sol">◎ 0 SOL / month</div>
+      <div class="plan-divider"></div>
+      <ul class="plan-features">
+        <li><span class="check">✓</span> 5 wallet monitors</li>
+        <li><span class="check">✓</span> Basic price alerts</li>
+        <li><span class="check">✓</span> 24h signal history</li>
+        <li><span class="check">✓</span> Public dashboard</li>
+      </ul>
+      <a href="#" class="plan-btn outline">Get Started</a>
+    </div>
+
+    <div class="plan popular reveal reveal-delay-1">
+      <div class="popular-tag">Most Popular</div>
+      <div class="plan-name">Trader</div>
+      <div class="plan-price">$49<span>/mo</span></div>
+      <div class="plan-sol">◎ ~0.22 SOL / month</div>
+      <div class="plan-divider"></div>
+      <ul class="plan-features">
+        <li><span class="check">✓</span> 50 wallet monitors</li>
+        <li><span class="check">✓</span> AI predictive signals</li>
+        <li><span class="check">✓</span> Whale tracker</li>
+        <li><span class="check">✓</span> Telegram notifications</li>
+        <li><span class="check">✓</span> 90d signal history</li>
+        <li><span class="check">✓</span> API access (1K req/day)</li>
+      </ul>
+      <a href="#" class="plan-btn solid">Start Free Trial</a>
+    </div>
+
+    <div class="plan reveal reveal-delay-2">
+      <div class="plan-name">Alpha</div>
+      <div class="plan-price">$199<span>/mo</span></div>
+      <div class="plan-sol">◎ ~0.9 SOL / month</div>
+      <div class="plan-divider"></div>
+      <ul class="plan-features">
+        <li><span class="check">✓</span> Unlimited monitors</li>
+        <li><span class="check">✓</span> Priority signal feed</li>
+        <li><span class="check">✓</span> Custom AI model tuning</li>
+        <li><span class="check">✓</span> Full API access</li>
+        <li><span class="check">✓</span> Dedicated Slack channel</li>
+        <li><span class="check">✓</span> White-label reports</li>
+        <li><span class="check">✓</span> SLA guarantee</li>
+      </ul>
+      <a href="#" class="plan-btn outline">Contact Sales</a>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section style="position:relative;overflow:hidden;z-index:2;">
+  <div class="cta-glow"></div>
+  <div class="cta-section reveal">
+    <span class="section-tag">Get Started Today</span>
+    <h2>Ready to see through<br>the chain?</h2>
+    <p>Join 12,000+ traders who trust Atomiq to give them the edge. Start free, upgrade when you're winning.</p>
+    <div class="hero-actions" style="justify-content:center;">
+      <a href="#" class="btn-primary">
+        Launch Atomiq Agent
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-left">
+    <div class="logo-icon" style="width:28px;height:28px;">
+      <svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10 36L22 8H26L38 36H31L22 12L13 36H10Z" fill="white" opacity="0.5"/>
+        <path d="M14 40 Q17 36 20 40 Q23 44 26 40 Q29 36 32 40" stroke="white" stroke-width="2.5" fill="none" stroke-linecap="round" opacity="0.5"/>
+      </svg>
+    </div>
+    <span class="footer-copy">© 2025 Atomiq Analytics. Built on Solana.</span>
+  </div>
+  <div class="footer-links">
+    <a href="#">Docs</a>
+    <a href="#">API</a>
+    <a href="#">Twitter</a>
+    <a href="#">Discord</a>
+    <a href="#">Privacy</a>
+  </div>
+</footer>
+
+</div><!-- /page -->
+
+<script>
+// === CUSTOM CURSOR ===
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let mx = 0, my = 0, rx = 0, ry = 0;
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+});
+
+function animateCursor() {
+  rx += (mx - rx) * 0.12;
+  ry += (my - ry) * 0.12;
+  ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+  requestAnimationFrame(animateCursor);
+}
+animateCursor();
+
+document.querySelectorAll('a, button').forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    cursor.style.transform = 'translate(-50%,-50%) scale(2)';
+    ring.style.transform = 'translate(-50%,-50%) scale(1.5)';
+    ring.style.borderColor = 'rgba(20,241,149,0.5)';
+  });
+  el.addEventListener('mouseleave', () => {
+    cursor.style.transform = 'translate(-50%,-50%) scale(1)';
+    ring.style.transform = 'translate(-50%,-50%) scale(1)';
+    ring.style.borderColor = 'rgba(148,51,234,0.6)';
+  });
+});
+
+// === MAIN CANVAS — SOLANA PARTICLES ===
+const canvas = document.getElementById('sol-canvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+class Particle {
+  constructor() { this.reset(); }
+  reset() {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.size = Math.random() * 2.5 + 0.5;
+    this.speedX = (Math.random() - 0.5) * 0.4;
+    this.speedY = (Math.random() - 0.5) * 0.4;
+    this.life = 0;
+    this.maxLife = Math.random() * 300 + 150;
+    this.color = Math.random() > 0.5 ? '20,241,149' : '153,69,255';
+  }
+  update() {
+    this.x += this.speedX; this.y += this.speedY;
+    this.life++;
+    if (this.life > this.maxLife || this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > canvas.height)
+      this.reset();
+  }
+  draw() {
+    const alpha = Math.sin((this.life / this.maxLife) * Math.PI) * 0.6;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${this.color},${alpha})`;
+    ctx.fill();
+  }
+}
+
+// Solana helix lines
+class HelixLine {
+  constructor() { this.reset(); }
+  reset() {
+    this.startX = Math.random() * canvas.width;
+    this.startY = Math.random() * canvas.height;
+    this.len = Math.random() * 120 + 60;
+    this.angle = Math.random() * Math.PI * 2;
+    this.speed = (Math.random() - 0.5) * 0.5;
+    this.life = 0;
+    this.maxLife = Math.random() * 200 + 100;
+    this.isGreen = Math.random() > 0.5;
+  }
+  update() {
+    this.angle += 0.01;
+    this.life++;
+    if (this.life > this.maxLife) this.reset();
+  }
+  draw() {
+    const alpha = Math.sin((this.life / this.maxLife) * Math.PI) * 0.3;
+    const ex = this.startX + Math.cos(this.angle) * this.len;
+    const ey = this.startY + Math.sin(this.angle) * this.len;
+    const grad = ctx.createLinearGradient(this.startX, this.startY, ex, ey);
+    grad.addColorStop(0, `rgba(${this.isGreen ? '20,241,149' : '153,69,255'},0)`);
+    grad.addColorStop(0.5, `rgba(${this.isGreen ? '20,241,149' : '153,69,255'},${alpha})`);
+    grad.addColorStop(1, `rgba(${this.isGreen ? '20,241,149' : '153,69,255'},0)`);
+    ctx.beginPath();
+    ctx.moveTo(this.startX, this.startY);
+    ctx.lineTo(ex, ey);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  }
+}
+
+const particles = Array.from({length: 120}, () => new Particle());
+const lines = Array.from({length: 30}, () => new HelixLine());
+
+function renderMain() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  lines.forEach(l => { l.update(); l.draw(); });
+  particles.forEach(p => { p.update(); p.draw(); });
+
+  // Connect nearby particles
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 80) {
+        const alpha = (1 - dist / 80) * 0.08;
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = `rgba(148,51,234,${alpha})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(renderMain);
+}
+renderMain();
+
+// === MINI CANVAS — SOLANA BLOCK VISUALIZER ===
+const mc = document.getElementById('sol-mini-canvas');
+const mctx = mc.getContext('2d');
+
+function resizeMini() {
+  const rect = mc.getBoundingClientRect();
+  mc.width = rect.width;
+  mc.height = rect.height;
+}
+setTimeout(resizeMini, 100);
+window.addEventListener('resize', resizeMini);
+
+class Block {
+  constructor(x) {
+    this.x = x;
+    this.y = mc.height * 0.6;
+    this.targetY = mc.height * 0.3 + Math.random() * mc.height * 0.3;
+    this.w = 28; this.h = 28;
+    this.color = Math.random() > 0.5 ? '#14f195' : '#9945ff';
+    this.alpha = 0;
+    this.age = 0;
+  }
+  update() {
+    this.y += (this.targetY - this.y) * 0.08;
+    this.alpha = Math.min(1, this.age / 20);
+    this.age++;
+  }
+  draw() {
+    mctx.save();
+    mctx.globalAlpha = this.alpha * 0.8;
+    mctx.fillStyle = this.color + '20';
+    mctx.strokeStyle = this.color;
+    mctx.lineWidth = 1;
+    mctx.shadowBlur = 12;
+    mctx.shadowColor = this.color;
+    mctx.beginPath();
+    mctx.roundRect(this.x - this.w/2, this.y - this.h/2, this.w, this.h, 6);
+    mctx.fill();
+    mctx.stroke();
+    mctx.restore();
+  }
+}
+
+const blocks = [];
+let blockX = 40;
+let blockTimer = 0;
+
+function renderMini() {
+  if (mc.width === 0) { requestAnimationFrame(renderMini); return; }
+  mctx.clearRect(0, 0, mc.width, mc.height);
+
+  // Grid lines
+  mctx.strokeStyle = 'rgba(148,51,234,0.08)';
+  mctx.lineWidth = 1;
+  for (let y = 0; y < mc.height; y += 40) {
+    mctx.beginPath(); mctx.moveTo(0, y); mctx.lineTo(mc.width, y); mctx.stroke();
+  }
+  for (let x = 0; x < mc.width; x += 40) {
+    mctx.beginPath(); mctx.moveTo(x, 0); mctx.lineTo(x, mc.height); mctx.stroke();
+  }
+
+  blockTimer++;
+  if (blockTimer % 18 === 0) {
+    blockX += 44;
+    if (blockX > mc.width - 20) blockX = 40;
+    blocks.push(new Block(blockX));
+    if (blocks.length > 20) blocks.shift();
+  }
+
+  // Draw connections
+  mctx.strokeStyle = 'rgba(20,241,149,0.15)';
+  mctx.lineWidth = 0.8;
+  for (let i = 1; i < blocks.length; i++) {
+    mctx.beginPath();
+    mctx.moveTo(blocks[i-1].x, blocks[i-1].y);
+    mctx.lineTo(blocks[i].x, blocks[i].y);
+    mctx.stroke();
+  }
+
+  blocks.forEach(b => { b.update(); b.draw(); });
+
+  // Label
+  mctx.fillStyle = 'rgba(20,241,149,0.6)';
+  mctx.font = '700 10px DM Sans, sans-serif';
+  mctx.letterSpacing = '0.08em';
+  mctx.fillText('LIVE BLOCKS', 16, 22);
+
+  requestAnimationFrame(renderMini);
+}
+renderMini();
+
+// === TPS COUNTER ANIMATION ===
+function animateTPS() {
+  const el = document.getElementById('tps-counter');
+  if (!el) return;
+  const base = 65000;
+  setInterval(() => {
+    const val = base + Math.floor(Math.random() * 2000 - 1000);
+    el.textContent = val.toLocaleString();
+  }, 800);
+}
+animateTPS();
+
+// === SCROLL REVEAL ===
+const reveals = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.12 });
+reveals.forEach(el => observer.observe(el));
+
+// === NAV SHRINK ===
+window.addEventListener('scroll', () => {
+  const nav = document.getElementById('navbar');
+  if (window.scrollY > 60) {
+    nav.style.padding = '12px 60px';
+  } else {
+    nav.style.padding = '20px 60px';
+  }
+});
+</script>
+</body>
+</html>
